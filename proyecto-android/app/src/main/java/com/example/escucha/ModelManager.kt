@@ -12,7 +12,6 @@ object ModelManager {
 
     fun isReady(ctx: Context, url: String) = File(dirFor(ctx, url), ".ok").exists()
 
-    /** Descarga y descomprime una sola vez. Despues todo funciona sin internet. */
     fun ensure(ctx: Context, url: String, onProgress: (Float) -> Unit): File {
         val target = dirFor(ctx, url)
         if (File(target, ".ok").exists()) return target
@@ -31,7 +30,6 @@ object ModelManager {
         ZipInputStream(tmp.inputStream()).use { z ->
             var e = z.nextEntry
             while (e != null) {
-                // quitamos la carpeta raiz del zip
                 val rel = e.name.substringAfter('/', "")
                 if (rel.isNotEmpty()) {
                     val f = File(target, rel)
