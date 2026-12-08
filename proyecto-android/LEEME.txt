@@ -1,4 +1,5 @@
-IMPORTANTE: borra antes de proyecto-android/ cualquier settings.gradle(.kts), build.gradle(.kts)
-y app/build.gradle(.kts) previos, y la carpeta app/src vieja. Luego descomprime este zip ahi.
-Este zip usa archivos Groovy (settings.gradle, build.gradle, app/build.gradle) porque Gradle da prioridad a
-settings.gradle sobre settings.gradle.kts.
+VERSION 2: Whisper + diarizacion real (sherpa-onnx), todo local.
+1) Borra en proyecto-android/ los settings/build.gradle(.kts) y app/src anteriores, y descomprime este zip.
+2) El build descarga solo el AAR de sherpa-onnx (v1.13.8) desde GitHub a app/libs (necesita internet en la compilacion).
+3) En el movil, la primera vez se descargan los modelos (Whisper turbo ~1 GB por defecto, segmentacion y voces).
+4) Flujo: Grabar -> al parar procesa (separa voces y transcribe cada tramo) -> Resultado.
