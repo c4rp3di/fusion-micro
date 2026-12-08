@@ -9,7 +9,6 @@ import androidx.compose.runtime.*
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.*
-import org.json.JSONArray
 import org.json.JSONObject
 import org.vosk.Model
 import org.vosk.Recognizer
@@ -59,7 +58,8 @@ class MainVM(app: Application) : AndroidViewModel(app) {
                 model = Model(ModelManager.dirFor(ctx, settings.modelUrl).absolutePath)
                 spk = SpeakerModel(ModelManager.dirFor(ctx, settings.spkUrl).absolutePath)
             }
-            val rec = Recognizer(model, 16000f, spk).apply { setWords(true) }
+            val rec = Recognizer(model, 16000f, spk)
+            rec.setWords(true)
             val min = AudioRecord.getMinBufferSize(16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
             val ar = AudioRecord(MediaRecorder.AudioSource.MIC, 16000, AudioFormat.CHANNEL_IN_MONO,
                 AudioFormat.ENCODING_PCM_16BIT, maxOf(min, 8192))
@@ -70,9 +70,11 @@ class MainVM(app: Application) : AndroidViewModel(app) {
                     val n = ar.read(buf, 0, buf.size)
                     if (n <= 0) continue
                     var peak = 0
-                    for (i in 0 until n - 1 step 2) {
+                    var i = 0
+                    while (i < n - 1) {
                         val s = ((buf[i + 1].toInt() shl 8) or (buf[i].toInt() and 0xff)).toShort().toInt()
                         peak = maxOf(peak, Math.abs(s))
+                        i += 2
                     }
                     level = peak / 32768f
                     if (rec.acceptWaveForm(buf, n)) handle(JSONObject(rec.result))
@@ -122,7 +124,7 @@ class MainVM(app: Application) : AndroidViewModel(app) {
     fun saveSession() {
         val name = SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.getDefault()).format(Date())
         val st = stats().joinToString("\n") {
-            "${it.name}: ${it.words} palabras, ${"%.0f".format(it.seconds)} s, ${it.turns} turnos, ${"%.0f".format(it.share * 100)}%"
+            it.name + ": " + it.words + " palabras, " + "%.0f".format(it.seconds) + " s, " + it.turns + " turnos, " + "%.0f".format(it.share * 100) + "%"
         }
         File(dir(), "$name.txt").writeText("ESTADISTICAS\n$st\n\nTRANSCRIPCION\n${transcript()}")
         refreshHistory()
