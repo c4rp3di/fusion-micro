@@ -7,7 +7,6 @@ data class Utterance(val speaker: Int, val text: String, val start: Double, val 
 class SpeakerBank(var threshold: Float, var max: Int) {
     private val cents = ArrayList<DoubleArray>()
     private val counts = ArrayList<Int>()
-    val size get() = cents.size
 
     private fun dist(a: DoubleArray, b: DoubleArray): Double {
         var d = 0.0; var na = 0.0; var nb = 0.0
@@ -15,7 +14,6 @@ class SpeakerBank(var threshold: Float, var max: Int) {
         return 1.0 - d / (sqrt(na) * sqrt(nb) + 1e-9)
     }
 
-    /** Devuelve el indice de la voz (0..n). Crea una nueva si es suficientemente distinta. */
     fun assign(v: DoubleArray): Int {
         if (cents.isEmpty()) { cents.add(v.copyOf()); counts.add(1); return 0 }
         var best = 0; var bd = Double.MAX_VALUE
@@ -35,7 +33,7 @@ data class SpeakerStat(val id: Int, val name: String, val words: Int, val second
 fun computeStats(list: List<Utterance>, names: Map<Int, String>): List<SpeakerStat> {
     val totalSec = list.sumOf { it.end - it.start }.coerceAtLeast(0.001)
     return list.groupBy { it.speaker }.map { (id, us) ->
-        val words = us.sumOf { it.text.split(" ").count { w -> w.isNotBlank() } }
+        val words = us.sumOf { u -> u.text.split(" ").count { w -> w.isNotBlank() } }
         val sec = us.sumOf { it.end - it.start }
         var turns = 0; var prev = -1
         for (u in list) { if (u.speaker == id && prev != id) turns++; prev = u.speaker }
