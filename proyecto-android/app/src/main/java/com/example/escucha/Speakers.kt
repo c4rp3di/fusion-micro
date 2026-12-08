@@ -1,34 +1,14 @@
 package com.example.escucha
 
-import kotlin.math.sqrt
-
-data class Utterance(val speaker: Int, val text: String, val start: Double, val end: Double, val wallMs: Long)
-
-class SpeakerBank(var threshold: Float, var max: Int) {
-    private val cents = ArrayList<DoubleArray>()
-    private val counts = ArrayList<Int>()
-
-    private fun dist(a: DoubleArray, b: DoubleArray): Double {
-        var d = 0.0; var na = 0.0; var nb = 0.0
-        for (i in a.indices) { d += a[i] * b[i]; na += a[i] * a[i]; nb += b[i] * b[i] }
-        return 1.0 - d / (sqrt(na) * sqrt(nb) + 1e-9)
-    }
-
-    fun assign(v: DoubleArray): Int {
-        if (cents.isEmpty()) { cents.add(v.copyOf()); counts.add(1); return 0 }
-        var best = 0; var bd = Double.MAX_VALUE
-        for (i in cents.indices) { val d = dist(v, cents[i]); if (d < bd) { bd = d; best = i } }
-        if (bd > threshold && cents.size < max) { cents.add(v.copyOf()); counts.add(1); return cents.size - 1 }
-        val n = counts[best]
-        for (i in v.indices) cents[best][i] = (cents[best][i] * n + v[i]) / (n + 1)
-        counts[best] = n + 1
-        return best
-    }
-    fun reset() { cents.clear(); counts.clear() }
-}
+data class Utterance(val speaker: Int, val text: String, val start: Double, val end: Double)
 
 data class SpeakerStat(val id: Int, val name: String, val words: Int, val seconds: Double,
                        val turns: Int, val wpm: Double, val share: Double)
+
+fun mmss(sec: Double): String {
+    val s = sec.toInt()
+    return "%02d:%02d".format(s / 60, s % 60)
+}
 
 fun computeStats(list: List<Utterance>, names: Map<Int, String>): List<SpeakerStat> {
     val totalSec = list.sumOf { it.end - it.start }.coerceAtLeast(0.001)
