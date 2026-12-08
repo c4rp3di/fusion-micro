@@ -1,0 +1,4 @@
+IMPORTANTE: borra antes de proyecto-android/ cualquier settings.gradle(.kts), build.gradle(.kts)
+y app/build.gradle(.kts) previos, y la carpeta app/src vieja. Luego descomprime este zip ahi.
+Este zip usa archivos Groovy (settings.gradle, build.gradle, app/build.gradle) porque Gradle da prioridad a
+settings.gradle sobre settings.gradle.kts.
