@@ -7,12 +7,12 @@ import androidx.compose.runtime.setValue
 
 class Settings(ctx: Context) {
     private val sp = ctx.getSharedPreferences("settings", Context.MODE_PRIVATE)
-    var theme by mutableStateOf(sp.getString("theme", "system")!!)            // system|light|dark
-    var accent by mutableStateOf(sp.getInt("accent", 0))                      // indice de paleta
+    var theme by mutableStateOf(sp.getString("theme", "system")!!)
+    var accent by mutableStateOf(sp.getInt("accent", 0))
     var fontScale by mutableStateOf(sp.getFloat("fontScale", 1f))
-    var threshold by mutableStateOf(sp.getFloat("threshold", 0.45f))          // distancia coseno para nueva voz
+    var threshold by mutableStateOf(sp.getFloat("threshold", 0.45f))
     var maxSpeakers by mutableStateOf(sp.getInt("maxSpeakers", 6))
-    var minWords by mutableStateOf(sp.getInt("minWords", 3))                  // minimo de palabras para fiarse de la voz
+    var minWords by mutableStateOf(sp.getInt("minWords", 3))
     var showPartial by mutableStateOf(sp.getBoolean("showPartial", true))
     var keepScreenOn by mutableStateOf(sp.getBoolean("keepScreenOn", true))
     var autoSave by mutableStateOf(sp.getBoolean("autoSave", true))
@@ -29,7 +29,6 @@ class Settings(ctx: Context) {
         .putString("modelUrl", modelUrl).putString("spkUrl", spkUrl).apply()
 
     companion object {
-        // Modelos pequenos y gratuitos de Vosk. Cambialos en Ajustes (p.ej. otro idioma).
         const val DEFAULT_MODEL = "https://alphacephei.com/vosk/models/vosk-model-small-es-0.42.zip"
         const val DEFAULT_SPK = "https://alphacephei.com/vosk/models/vosk-model-spk-0.4.zip"
     }
