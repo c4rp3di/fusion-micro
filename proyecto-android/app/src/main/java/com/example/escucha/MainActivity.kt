@@ -10,11 +10,11 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -24,10 +24,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -52,7 +54,7 @@ fun App(vm: MainVM) {
     val dark = when (s.theme) { "dark" -> true; "light" -> false; else -> isSystemInDarkTheme() }
     val acc = ACCENTS[s.accent.coerceIn(0, ACCENTS.lastIndex)]
     val scheme = if (dark) darkColorScheme(primary = acc) else lightColorScheme(primary = acc)
-    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val ctx = LocalContext.current
     LaunchedEffect(vm.listening, s.keepScreenOn) { (ctx as? MainActivity)?.keepOn(vm.listening && s.keepScreenOn) }
     val d = LocalDensity.current
     CompositionLocalProvider(LocalDensity provides Density(d.density, s.fontScale)) {
@@ -73,7 +75,7 @@ fun Setup(vm: MainVM) {
         Spacer(Modifier.height(8.dp))
         Text("Primera vez: se descargan los modelos (~50 MB). Despues todo funciona sin conexion.")
         Spacer(Modifier.height(24.dp))
-        if (vm.progress > 0f && vm.progress < 1f) LinearProgressIndicator(progress = { vm.progress }, Modifier.fillMaxWidth())
+        if (vm.progress > 0f && vm.progress < 1f) LinearProgressIndicator(progress = { vm.progress }, modifier = Modifier.fillMaxWidth())
         Text(vm.status, Modifier.padding(8.dp))
         Button(onClick = { vm.download() }) { Text("Descargar modelos") }
     }
@@ -82,11 +84,13 @@ fun Setup(vm: MainVM) {
 @Composable
 fun Main(vm: MainVM) {
     var tab by remember { mutableIntStateOf(0) }
+    val items = listOf("Escuchar" to Icons.Default.Mic, "Stats" to Icons.Default.BarChart,
+        "Historial" to Icons.Default.History, "Ajustes" to Icons.Default.Settings)
     Scaffold(bottomBar = {
         NavigationBar {
-            listOf("Escuchar" to Icons.Default.Mic, "Estadisticas" to Icons.Default.BarChart,
-                "Historial" to Icons.Default.History, "Ajustes" to Icons.Default.Settings).forEachIndexed { i, (t, ic) ->
-                NavigationBarItem(selected = tab == i, onClick = { tab = i }, icon = { Icon(ic, t) }, label = { Text(t, maxLines = 1) })
+            items.forEachIndexed { i, pair ->
+                NavigationBarItem(selected = tab == i, onClick = { tab = i },
+                    icon = { Icon(pair.second, pair.first) }, label = { Text(pair.first, maxLines = 1) })
             }
         }
     }) { p ->
@@ -98,8 +102,8 @@ fun Main(vm: MainVM) {
 
 @Composable
 fun Listen(vm: MainVM) {
-    val ctx = androidx.compose.ui.platform.LocalContext.current
-    val perm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) vm.start() }
+    val ctx = LocalContext.current
+    val perm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) vm.start() }
     val state = rememberLazyListState()
     LaunchedEffect(vm.utterances.size) { if (vm.utterances.isNotEmpty()) state.animateScrollToItem(vm.utterances.size - 1) }
     val f = remember { SimpleDateFormat("HH:mm:ss", Locale.getDefault()) }
@@ -108,12 +112,12 @@ fun Listen(vm: MainVM) {
         LazyColumn(Modifier.weight(1f), state = state, verticalArrangement = Arrangement.spacedBy(pad)) {
             items(vm.utterances) { u ->
                 val c = VOICE_COLORS[u.speaker % VOICE_COLORS.size]
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).padding(pad)) {
+                Row(Modifier.fillMaxWidth().padding(pad)) {
                     Box(Modifier.width(4.dp).height(36.dp).clip(RoundedCornerShape(2.dp)).background(c))
                     Spacer(Modifier.width(8.dp))
                     Column {
-                        Text((vm.names[u.speaker] ?: "Voz ${u.speaker + 1}") +
-                            if (vm.settings.showTimestamps) "  ${f.format(Date(u.wallMs))}" else "",
+                        val ts = if (vm.settings.showTimestamps) "  " + f.format(Date(u.wallMs)) else ""
+                        Text((vm.names[u.speaker] ?: "Voz ${u.speaker + 1}") + ts,
                             color = c, style = MaterialTheme.typography.labelLarge)
                         Text(u.text)
                     }
@@ -121,17 +125,17 @@ fun Listen(vm: MainVM) {
             }
             if (vm.partial.isNotBlank()) item { Text(vm.partial, color = MaterialTheme.colorScheme.outline) }
         }
-        if (vm.listening) LinearProgressIndicator(progress = { vm.level.coerceIn(0f, 1f) }, Modifier.fillMaxWidth().padding(vertical = 8.dp))
+        if (vm.listening) LinearProgressIndicator(progress = { vm.level.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
             OutlinedButton(onClick = { vm.clear() }, enabled = !vm.listening) { Text("Limpiar") }
             LargeFloatingActionButton(onClick = {
                 if (vm.listening) vm.stop()
-                else if (androidx.core.content.ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) == 0) vm.start()
+                else if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) == 0) vm.start()
                 else perm.launch(Manifest.permission.RECORD_AUDIO)
             }) { Icon(if (vm.listening) Icons.Default.Stop else Icons.Default.Mic, null) }
             OutlinedButton(onClick = {
-                ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
-                    type = "text/plain"; putExtra(Intent.EXTRA_TEXT, vm.transcript()) }, "Compartir"))
+                val i = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, vm.transcript()) }
+                ctx.startActivity(Intent.createChooser(i, "Compartir"))
             }) { Text("Exportar") }
         }
     }
@@ -154,9 +158,9 @@ fun Stats(vm: MainVM) {
                             Text(s.name, color = c, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                             IconButton(onClick = { editing = s }) { Icon(Icons.Default.Edit, "Renombrar") }
                         }
-                        LinearProgressIndicator(progress = { s.share.toFloat() }, Modifier.fillMaxWidth().padding(vertical = 8.dp), color = c)
-                        Text("${"%.0f".format(s.share * 100)}% del tiempo hablado (${"%.0f".format(s.seconds)} s)")
-                        Text("${s.words} palabras - ${s.turns} turnos - ${"%.0f".format(s.wpm)} palabras/min")
+                        LinearProgressIndicator(progress = { s.share.toFloat() }, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), color = c)
+                        Text("%.0f".format(s.share * 100) + "% del tiempo hablado (" + "%.0f".format(s.seconds) + " s)")
+                        Text("${s.words} palabras - ${s.turns} turnos - " + "%.0f".format(s.wpm) + " palabras/min")
                     }
                 }
             }
@@ -166,7 +170,7 @@ fun Stats(vm: MainVM) {
         var t by remember { mutableStateOf(e.name) }
         AlertDialog(onDismissRequest = { editing = null },
             title = { Text("Nombre de la voz") },
-            text = { OutlinedTextField(t, { t = it }, singleLine = true) },
+            text = { OutlinedTextField(value = t, onValueChange = { t = it }, singleLine = true) },
             confirmButton = { TextButton(onClick = { vm.names[e.id] = t; editing = null }) { Text("Guardar") } },
             dismissButton = { TextButton(onClick = { editing = null }) { Text("Cancelar") } })
     }
@@ -176,48 +180,52 @@ fun Stats(vm: MainVM) {
 fun HistoryScreen(vm: MainVM) {
     var open by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) { vm.refreshHistory() }
-    if (open != null) {
+    val cur = open
+    if (cur != null) {
         Column(Modifier.fillMaxSize().padding(16.dp)) {
-            Row { TextButton(onClick = { open = null }) { Text("Volver") }
-                TextButton(onClick = { vm.deleteSession(open!!); open = null }) { Text("Borrar") } }
-            LazyColumn { item { Text(vm.readSession(open!!)) } }
+            Row {
+                TextButton(onClick = { open = null }) { Text("Volver") }
+                TextButton(onClick = { vm.deleteSession(cur); open = null }) { Text("Borrar") }
+            }
+            LazyColumn { item { Text(vm.readSession(cur)) } }
         }
     } else LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item { Text("Sesiones guardadas", style = MaterialTheme.typography.titleLarge) }
         item { Button(onClick = { vm.saveSession() }, enabled = vm.utterances.isNotEmpty()) { Text("Guardar sesion actual") } }
-        items(vm.history) { n -> Card(Modifier.fillMaxWidth(), onClick = { open = n }) { Text(n.removeSuffix(".txt"), Modifier.padding(16.dp)) } }
+        items(vm.history) { n -> Card(onClick = { open = n }, modifier = Modifier.fillMaxWidth()) { Text(n.removeSuffix(".txt"), Modifier.padding(16.dp)) } }
     }
 }
 
 @Composable
 fun SettingsScreen(vm: MainVM) {
     val s = vm.settings
-    fun <T> upd(block: () -> T) { block(); s.save() }
     LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item { Text("Apariencia", style = MaterialTheme.typography.titleLarge) }
         item { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("system" to "Sistema", "light" to "Claro", "dark" to "Oscuro").forEach { (k, l) ->
-                FilterChip(selected = s.theme == k, onClick = { upd { s.theme = k } }, label = { Text(l) }) } } }
-        item { Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            ACCENTS.forEachIndexed { i, c -> Button(onClick = { upd { s.accent = i } }, colors = ButtonDefaults.buttonColors(containerColor = c),
-                modifier = Modifier.size(if (s.accent == i) 44.dp else 34.dp), contentPadding = PaddingValues(0.dp)) {} } } }
-        item { Text("Tamano de texto: ${"%.2f".format(s.fontScale)}x"); Slider(s.fontScale, { upd { s.fontScale = it } }, valueRange = 0.8f..1.6f) }
-        item { SwitchRow("Vista compacta", s.compact) { upd { s.compact = it } } }
-        item { SwitchRow("Mostrar hora", s.showTimestamps) { upd { s.showTimestamps = it } } }
-        item { SwitchRow("Texto parcial en directo", s.showPartial) { upd { s.showPartial = it } } }
+            listOf("system" to "Sistema", "light" to "Claro", "dark" to "Oscuro").forEach { p ->
+                FilterChip(selected = s.theme == p.first, onClick = { s.theme = p.first; s.save() }, label = { Text(p.second) }) } } }
+        item { Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            ACCENTS.forEachIndexed { i, c ->
+                Button(onClick = { s.accent = i; s.save() }, colors = ButtonDefaults.buttonColors(containerColor = c),
+                    modifier = Modifier.size(if (s.accent == i) 44.dp else 34.dp), contentPadding = PaddingValues(0.dp)) {}
+            } } }
+        item { Text("Tamano de texto: " + "%.2f".format(s.fontScale) + "x"); Slider(value = s.fontScale, onValueChange = { s.fontScale = it; s.save() }, valueRange = 0.8f..1.6f) }
+        item { SwitchRow("Vista compacta", s.compact) { s.compact = it; s.save() } }
+        item { SwitchRow("Mostrar hora", s.showTimestamps) { s.showTimestamps = it; s.save() } }
+        item { SwitchRow("Texto parcial en directo", s.showPartial) { s.showPartial = it; s.save() } }
         item { Text("Reconocimiento de voces", style = MaterialTheme.typography.titleLarge) }
-        item { Text("Sensibilidad: ${"%.2f".format(s.threshold)} (menor = detecta mas voces distintas)")
-            Slider(s.threshold, { upd { s.threshold = it } }, valueRange = 0.2f..0.8f) }
+        item { Text("Sensibilidad: " + "%.2f".format(s.threshold) + " (menor = mas voces distintas)")
+            Slider(value = s.threshold, onValueChange = { s.threshold = it; s.save() }, valueRange = 0.2f..0.8f) }
         item { Text("Maximo de voces: ${s.maxSpeakers}")
-            Slider(s.maxSpeakers.toFloat(), { upd { s.maxSpeakers = it.toInt() } }, valueRange = 1f..8f, steps = 6) }
+            Slider(value = s.maxSpeakers.toFloat(), onValueChange = { s.maxSpeakers = it.toInt(); s.save() }, valueRange = 1f..8f, steps = 6) }
         item { Text("Palabras minimas para identificar voz: ${s.minWords}")
-            Slider(s.minWords.toFloat(), { upd { s.minWords = it.toInt() } }, valueRange = 1f..10f, steps = 8) }
+            Slider(value = s.minWords.toFloat(), onValueChange = { s.minWords = it.toInt(); s.save() }, valueRange = 1f..10f, steps = 8) }
         item { Text("General", style = MaterialTheme.typography.titleLarge) }
-        item { SwitchRow("Mantener pantalla encendida", s.keepScreenOn) { upd { s.keepScreenOn = it } } }
-        item { SwitchRow("Guardar sesion al parar", s.autoSave) { upd { s.autoSave = it } } }
+        item { SwitchRow("Mantener pantalla encendida", s.keepScreenOn) { s.keepScreenOn = it; s.save() } }
+        item { SwitchRow("Guardar sesion al parar", s.autoSave) { s.autoSave = it; s.save() } }
         item { Text("Modelos (se descargan una vez)", style = MaterialTheme.typography.titleLarge) }
-        item { OutlinedTextField(s.modelUrl, { upd { s.modelUrl = it } }, label = { Text("URL modelo de voz (zip Vosk)") }, modifier = Modifier.fillMaxWidth()) }
-        item { OutlinedTextField(s.spkUrl, { upd { s.spkUrl = it } }, label = { Text("URL modelo de hablantes") }, modifier = Modifier.fillMaxWidth()) }
+        item { OutlinedTextField(value = s.modelUrl, onValueChange = { s.modelUrl = it; s.save() }, label = { Text("URL modelo de voz (zip Vosk)") }, modifier = Modifier.fillMaxWidth()) }
+        item { OutlinedTextField(value = s.spkUrl, onValueChange = { s.spkUrl = it; s.save() }, label = { Text("URL modelo de hablantes") }, modifier = Modifier.fillMaxWidth()) }
         item { OutlinedButton(onClick = { vm.resetModels() }) { Text("Borrar modelos y volver a descargar") } }
     }
 }
@@ -225,6 +233,6 @@ fun SettingsScreen(vm: MainVM) {
 @Composable
 fun SwitchRow(label: String, v: Boolean, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.weight(1f)); Switch(v, onChange)
+        Text(label, Modifier.weight(1f)); Switch(checked = v, onCheckedChange = onChange)
     }
 }
