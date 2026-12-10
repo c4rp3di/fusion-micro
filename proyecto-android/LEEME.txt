@@ -1,4 +1,5 @@
-VERSION 3: transcripcion EN VIVO con sherpa-onnx (streaming) + voces + estadisticas.
-- Sin Whisper turbo: menor memoria, no deberia cerrarse la app.
-- El modelo en vivo es pequeno (~150 MB) y va en streaming frase a frase.
-- Borra settings.gradle/build.gradle/app de versiones anteriores y descomprime este zip en proyecto-android/.
+VERSION 4: dos motores.
+1) En vivo: streaming (texto al instante) mientras se graba el WAV.
+2) Al parar: diarizacion en segundo plano sobre el WAV y reasigna las voces de las frases ya transcritas.
+No usa Whisper, asi que no deberia cerrarse por memoria.
+Borra build/app de versiones anteriores y descomprime en proyecto-android/.
