@@ -10,17 +10,14 @@ import java.net.URL
 
 object ModelManager {
     private fun isTar(url: String) = url.endsWith(".tar.bz2")
-
     fun pathFor(ctx: Context, url: String): File {
         val n = url.substringAfterLast('/')
         return File(ctx.filesDir, "models/" + if (isTar(url)) n.removeSuffix(".tar.bz2") else n)
     }
-
     fun isReady(ctx: Context, url: String): Boolean {
         val p = pathFor(ctx, url)
         return if (isTar(url)) File(p, ".ok").exists() else p.isFile && p.length() > 0
     }
-
     fun ensure(ctx: Context, url: String, onProgress: (Float) -> Unit): File {
         val target = pathFor(ctx, url)
         if (isReady(ctx, url)) return target
