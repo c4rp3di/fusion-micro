@@ -66,11 +66,7 @@ class MainVM(app: Application) : AndroidViewModel(app) {
         currentFile = wav
         val engine = LiveEngine(getApplication(), settings, wav,
             { t -> partial = t },
-            { text, sec ->
-                val st = maxOf(0.0, sec - 3.0)
-                utterances.add(Utterance(lastSpeaker, text, st, sec))
-                partial = ""
-            },
+            { text, sec -> utterances.add(Utterance(lastSpeaker, text, maxOf(0.0, sec - 3.0), sec)); partial = "" },
             { lv -> level = lv })
         job = engine.loop(viewModelScope)
         viewModelScope.launch {
@@ -101,7 +97,6 @@ class MainVM(app: Application) : AndroidViewModel(app) {
     }
 
     fun clear() { utterances.clear(); names.clear(); speakersFound = null; elapsed = 0.0 }
-
     fun stats() = computeStats(utterances, names)
 
     fun transcript(): String = utterances.joinToString("\n") {
