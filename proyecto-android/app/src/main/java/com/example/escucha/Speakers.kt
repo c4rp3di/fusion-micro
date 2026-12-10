@@ -3,12 +3,10 @@ package com.example.escucha
 data class Utterance(var speaker: Int, val text: String, val start: Double, val end: Double)
 data class SpeakerStat(val id: Int, val name: String, val words: Int, val seconds: Double,
                        val turns: Int, val wpm: Double, val share: Double)
-
 fun mmss(sec: Double): String {
     val s = sec.toInt()
     return "%02d:%02d".format(s / 60, s % 60)
 }
-
 fun computeStats(list: List<Utterance>, names: Map<Int, String>): List<SpeakerStat> {
     val totalSec = list.sumOf { it.end - it.start }.coerceAtLeast(0.001)
     return list.groupBy { it.speaker }.map { (id, us) ->
