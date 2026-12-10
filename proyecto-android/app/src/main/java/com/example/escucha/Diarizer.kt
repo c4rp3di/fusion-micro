@@ -37,8 +37,7 @@ class Diarizer(private val ctx: Context, private val s: Settings) {
             for (g in segs) {
                 val a = maxOf(u.start, g.start)
                 val b = minOf(u.end, g.end)
-                val ov = b - a
-                if (ov > bestOverlap) { bestOverlap = ov; best = g.speaker }
+                if (b - a > bestOverlap) { bestOverlap = b - a; best = g.speaker }
             }
             if (best >= 0 && bestOverlap > 0.0) u.speaker = best
         }
