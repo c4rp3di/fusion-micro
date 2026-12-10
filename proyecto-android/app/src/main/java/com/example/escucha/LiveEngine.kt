@@ -10,7 +10,7 @@ import java.io.File
 import java.io.FileOutputStream
 
 class LiveEngine(private val app: Application, private val s: Settings,
-                 private val wav: File,
+                 private val outFile: File,
                  private val onPartial: (String) -> Unit,
                  private val onSentence: (String, Double) -> Unit,
                  private val onLevel: (Float) -> Unit) {
@@ -30,7 +30,7 @@ class LiveEngine(private val app: Application, private val s: Settings,
                 transducer = OnlineTransducerModelConfig(
                     encoder = enc.absolutePath, decoder = dec.absolutePath, joiner = joi.absolutePath),
                 tokens = tok.absolutePath, numThreads = s.threads, modelType = "zipformer"),
-            endpointConfig = EndpointConfig(rule1 = s.rule1, rule2 = s.rule2, rule3 = 20f),
+            endpointConfig = EndpointConfig(rule1 = EndpointRule(false, s.rule1), rule2 = EndpointRule(false, s.rule2)),
             enableEndpoint = true,
             decodingMethod = "greedy_search")
         val rec = OnlineRecognizer(config = cfg)
@@ -40,9 +40,8 @@ class LiveEngine(private val app: Application, private val s: Settings,
         val ar = AudioRecord(MediaRecorder.AudioSource.MIC, 16000, AudioFormat.CHANNEL_IN_MONO,
             AudioFormat.ENCODING_PCM_16BIT, maxOf(min, 16384))
         val buf = ByteArray(3200)
-        var sent = 0.0
         var total = 0L
-        FileOutputStream(wav).use { os ->
+        FileOutputStream(outFile).use { os ->
             os.write(Wav.header(0))
             ar.startRecording()
             try {
@@ -58,23 +57,20 @@ class LiveEngine(private val app: Application, private val s: Settings,
                         floats[k++] = v / 32768f; i += 2
                     }
                     onLevel(peak / 32768f)
-                    rec.acceptWaveform(stream, floats, 16000)
+                    stream.acceptWaveform(floats, 16000)
                     while (rec.isReady(stream)) rec.decode(stream)
                     val text = rec.getResult(stream).text
-                    if (s.showPartial) withContext(Dispatchers.Main) { onPartial(text) }
+                    if (s.showPartial) onPartial(text)
                     if (rec.isEndpoint(stream)) {
                         val t = text.trim()
                         val now = total / 2.0 / 16000
                         rec.reset(stream)
-                        if (t.isNotEmpty()) {
-                            withContext(Dispatchers.Main) { onSentence(t, now) }
-                            sent = now
-                        }
+                        if (t.isNotEmpty()) onSentence(t, now)
                     }
                 }
             } finally { ar.stop(); ar.release() }
         }
-        Wav.patch(wav)
+        Wav.patch(outFile)
         rec.release(); stream.release()
     }
 }
