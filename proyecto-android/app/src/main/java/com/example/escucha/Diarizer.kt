@@ -5,7 +5,6 @@ import com.k2fsa.sherpa.onnx.*
 import java.io.File
 
 class Diarizer(private val ctx: Context, private val s: Settings) {
-
     data class Seg(val start: Double, val end: Double, val speaker: Int)
 
     private fun find(dir: File, vararg suffix: String): File? =
