@@ -32,7 +32,6 @@ class Diarizer(private val ctx: Context, private val s: Settings) {
         return raw.map { Seg(it.start.toDouble(), it.end.toDouble(), it.speaker) }
     }
 
-    /** Reasigna cada frase a la voz con mas solape en el tiempo. */
     fun apply(list: List<Utterance>, segs: List<Seg>): Int {
         for (u in list) {
             var best = -1; var bestOverlap = 0.0
