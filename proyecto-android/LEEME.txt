@@ -1,5 +1,3 @@
-VERSION 4: dos motores.
-1) En vivo: streaming (texto al instante) mientras se graba el WAV.
-2) Al parar: diarizacion en segundo plano sobre el WAV y reasigna las voces de las frases ya transcritas.
-No usa Whisper, asi que no deberia cerrarse por memoria.
-Borra build/app de versiones anteriores y descomprime en proyecto-android/.
+VERSION 5 - corrige errores de compilacion de la v4.
+IMPORTANTE: borra app/src/main/java/com/example/escucha/Live.kt (archivo viejo de la v3).
+Debe quedar solo LiveEngine.kt. Luego descomprime este zip encima.
