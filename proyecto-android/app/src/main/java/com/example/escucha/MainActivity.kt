@@ -70,7 +70,7 @@ fun Setup(vm: MainVM) {
         Spacer(Modifier.height(16.dp))
         Text("Escucha Inteligente", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(8.dp))
-        Text("Primera vez: modelo en vivo (~150 MB), huella de voz y separador de voces. Despues todo es local.")
+        Text("Primera vez: modelo en vivo, huella de voz y separador de voces. Despues todo es local.")
         Spacer(Modifier.height(16.dp))
         if (vm.progress > 0f && vm.progress < 1f) LinearProgressIndicator(progress = { vm.progress }, modifier = Modifier.fillMaxWidth())
         Text(vm.status, Modifier.padding(8.dp))
@@ -92,12 +92,7 @@ fun Main(vm: MainVM) {
         }
     }) { p ->
         Box(Modifier.padding(p).fillMaxSize()) {
-            when (tab) {
-                0 -> Listen(vm)
-                1 -> Stats(vm)
-                2 -> HistoryScreen(vm)
-                else -> SettingsScreen(vm)
-            }
+            when (tab) { 0 -> Listen(vm); 1 -> Stats(vm); 2 -> HistoryScreen(vm); else -> SettingsScreen(vm) }
         }
     }
 }
@@ -216,7 +211,7 @@ fun HistoryScreen(vm: MainVM) {
 fun SettingsScreen(vm: MainVM) {
     val s = vm.settings
     LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item { Text("En vivo (texto al instante)", style = MaterialTheme.typography.titleLarge) }
+        item { Text("En vivo", style = MaterialTheme.typography.titleLarge) }
         item { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Catalog.live.keys.forEach { k ->
                 FilterChip(selected = s.modelKey == k, onClick = {
@@ -227,11 +222,11 @@ fun SettingsScreen(vm: MainVM) {
         item { Text("Hilos de CPU: ${s.threads}"); Slider(value = s.threads.toFloat(), onValueChange = { s.threads = it.toInt(); s.save() }, valueRange = 1f..6f, steps = 5) }
         item { Text("Pausa para cerrar frase: " + "%.1f".format(s.rule2) + " s")
             Slider(value = s.rule2, onValueChange = { s.rule2 = it; s.save() }, valueRange = 0.5f..2.5f) }
-        item { Text("Segundo plano (voces)", style = MaterialTheme.typography.titleLarge) }
+        item { Text("Voces en segundo plano", style = MaterialTheme.typography.titleLarge) }
         item { SwitchRow("Separar voces al parar la grabacion", s.backgroundDiarization) { s.backgroundDiarization = it; s.save(); vm.refreshReady() } }
         item { Text(if (s.numSpeakers == 0) "Numero de voces: automatico" else "Numero de voces: ${s.numSpeakers}")
             Slider(value = s.numSpeakers.toFloat(), onValueChange = { s.numSpeakers = it.toInt(); s.save() }, valueRange = 0f..8f, steps = 7) }
-        item { Text("Umbral de agrupacion: " + "%.2f".format(s.threshold) + " (mayor = menos voces)")
+        item { Text("Umbral de agrupacion: " + "%.2f".format(s.threshold))
             Slider(value = s.threshold, onValueChange = { s.threshold = it; s.save() }, valueRange = 0.3f..0.9f) }
         item { Text("Apariencia", style = MaterialTheme.typography.titleLarge) }
         item { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
