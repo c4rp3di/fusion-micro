@@ -31,10 +31,9 @@ class LiveEngine(private val app: Application, private val s: Settings,
                     encoder = enc.absolutePath, decoder = dec.absolutePath, joiner = joi.absolutePath),
                 tokens = tok.absolutePath, numThreads = s.threads, modelType = "zipformer"),
             endpointConfig = EndpointConfig(
-                rule1 = EndpointRule(false, s.rule1),
-                rule2 = EndpointRule(false, s.rule2),
-                rule3 = EndpointRule(false, 20f),
-                minUtteranceLength = 0.2f),
+                rule1 = EndpointRule(false, s.rule1, 0.2f),
+                rule2 = EndpointRule(false, s.rule2, 0.2f),
+                rule3 = EndpointRule(false, 20f, 0.2f)),
             enableEndpoint = true,
             decodingMethod = "greedy_search")
         val rec = OnlineRecognizer(config = cfg)
@@ -45,7 +44,8 @@ class LiveEngine(private val app: Application, private val s: Settings,
             AudioFormat.ENCODING_PCM_16BIT, maxOf(min, 16384))
         val buf = ByteArray(3200)
         var total = 0L
-        FileOutputStream(outFile).use { os ->
+        val out = outFile
+        FileOutputStream(out).use { os ->
             os.write(Wav.header(0))
             ar.startRecording()
             try {
@@ -74,7 +74,7 @@ class LiveEngine(private val app: Application, private val s: Settings,
                 }
             } finally { ar.stop(); ar.release() }
         }
-        Wav.patch(outFile)
+        Wav.patch(out)
         rec.release(); stream.release()
     }
 }
