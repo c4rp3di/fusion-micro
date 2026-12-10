@@ -30,12 +30,10 @@ class Settings(ctx: Context) {
     var rule1 by mutableStateOf(sp.getFloat("rule1", 2.4f))
     var rule2 by mutableStateOf(sp.getFloat("rule2", 1.2f))
     var threshold by mutableStateOf(sp.getFloat("threshold", 0.55f))
-    var maxSpeakers by mutableStateOf(sp.getInt("maxSpeakers", 6))
     var numSpeakers by mutableStateOf(sp.getInt("numSpeakers", 0))
     var modelUrl by mutableStateOf(sp.getString("modelUrl", Catalog.live["es-kroko"]!!)!!)
     var segUrl by mutableStateOf(sp.getString("segUrl", Catalog.SEG)!!)
     var embUrl by mutableStateOf(sp.getString("embUrl", Catalog.EMB)!!)
-
     fun save() = sp.edit()
         .putString("theme", theme).putInt("accent", accent).putFloat("fontScale", fontScale)
         .putBoolean("compact", compact).putBoolean("keepScreenOn", keepScreenOn)
@@ -43,7 +41,6 @@ class Settings(ctx: Context) {
         .putBoolean("bg", backgroundDiarization)
         .putString("modelKey", modelKey).putInt("threads", threads)
         .putFloat("rule1", rule1).putFloat("rule2", rule2)
-        .putFloat("threshold", threshold).putInt("maxSpeakers", maxSpeakers)
-        .putInt("numSpeakers", numSpeakers)
+        .putFloat("threshold", threshold).putInt("numSpeakers", numSpeakers)
         .putString("modelUrl", modelUrl).putString("segUrl", segUrl).putString("embUrl", embUrl).apply()
 }
