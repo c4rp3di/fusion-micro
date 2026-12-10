@@ -24,23 +24,19 @@ object ModelManager {
     fun ensure(ctx: Context, url: String, onProgress: (Float) -> Unit): File {
         val target = pathFor(ctx, url)
         if (isReady(ctx, url)) return target
-        target.deleteRecursively()
-        target.parentFile?.mkdirs()
+        target.deleteRecursively(); target.parentFile?.mkdirs()
         val tmp = File(ctx.cacheDir, "dl.tmp")
         val c = URL(url).openConnection() as HttpURLConnection
         c.connectTimeout = 20000; c.readTimeout = 60000
         val total = c.contentLengthLong
         c.inputStream.use { i -> tmp.outputStream().use { o ->
             val b = ByteArray(64 * 1024); var done = 0L
-            while (true) {
-                val n = i.read(b); if (n < 0) break
+            while (true) { val n = i.read(b); if (n < 0) break
                 o.write(b, 0, n); done += n
-                if (total > 0) onProgress(done.toFloat() / total * 0.85f)
-            }
+                if (total > 0) onProgress(done.toFloat() / total * 0.9f) }
         } }
         if (!isTar(url)) { tmp.copyTo(target, overwrite = true); tmp.delete(); onProgress(1f); return target }
-        target.mkdirs()
-        val root = target.canonicalPath
+        target.mkdirs(); val root = target.canonicalPath
         TarArchiveInputStream(BZip2CompressorInputStream(BufferedInputStream(tmp.inputStream()))).use { t ->
             while (true) {
                 val e = t.nextEntry ?: break
