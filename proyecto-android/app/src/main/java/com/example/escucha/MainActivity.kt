@@ -92,7 +92,12 @@ fun Main(vm: MainVM) {
         }
     }) { p ->
         Box(Modifier.padding(p).fillMaxSize()) {
-            when (tab) { 0 -> Listen(vm); 1 -> Stats(vm); 2 -> HistoryScreen(vm); else -> SettingsScreen(vm) }
+            when (tab) {
+                0 -> Listen(vm)
+                1 -> Stats(vm)
+                2 -> HistoryScreen(vm)
+                else -> SettingsScreen(vm)
+            }
         }
     }
 }
@@ -139,9 +144,7 @@ fun Listen(vm: MainVM) {
                 if (vm.listening) vm.stop()
                 else if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) == 0) vm.start()
                 else perm.launch(Manifest.permission.RECORD_AUDIO)
-            }, containerColor = if (vm.listening) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary) {
-                Icon(if (vm.listening) Icons.Default.Stop else Icons.Default.Mic, null)
-            }
+            }) { Icon(if (vm.listening) Icons.Default.Stop else Icons.Default.Mic, null) }
             OutlinedButton(onClick = {
                 val i = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, vm.transcript()) }
                 ctx.startActivity(Intent.createChooser(i, "Compartir"))
@@ -159,17 +162,17 @@ fun Stats(vm: MainVM) {
         if (stats.isEmpty()) item { Text("Aun no hay datos. Pulsa el microfono para empezar.") }
         else {
             item { Text("${stats.size} voces - ${vm.utterances.size} intervenciones - ${stats.sumOf { it.words }} palabras") }
-            items(stats) { s ->
-                val c = VOICE_COLORS[s.id % VOICE_COLORS.size]
+            items(stats) { st ->
+                val c = VOICE_COLORS[st.id % VOICE_COLORS.size]
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(s.name, color = c, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                            IconButton(onClick = { editing = s }) { Icon(Icons.Default.Edit, "Renombrar") }
+                            Text(st.name, color = c, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                            IconButton(onClick = { editing = st }) { Icon(Icons.Default.Edit, "Renombrar") }
                         }
-                        LinearProgressIndicator(progress = { s.share.toFloat() }, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), color = c)
-                        Text("%.0f".format(s.share * 100) + "% del tiempo hablado (" + "%.0f".format(s.seconds) + " s)")
-                        Text("${s.words} palabras - ${s.turns} turnos - " + "%.0f".format(s.wpm) + " palabras/min")
+                        LinearProgressIndicator(progress = { st.share.toFloat() }, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), color = c)
+                        Text("%.0f".format(st.share * 100) + "% del tiempo hablado (" + "%.0f".format(st.seconds) + " s)")
+                        Text("${st.words} palabras - ${st.turns} turnos - " + "%.0f".format(st.wpm) + " palabras/min")
                     }
                 }
             }
