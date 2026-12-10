@@ -1,3 +1,3 @@
-PROYECTO COMPLETO v8
-Sustituye todos los archivos anteriores. Incluye Audio.kt y Live.kt vacios para evitar clases duplicadas.
-Descomprime en proyecto-android/ sobrescribiendo y compila.
+PROYECTO COMPLETO v9
+Sustituye todo. Incluye Processor.kt vacio (clase vieja de la v2).
+Descomprime en proyecto-android/ y compila.
