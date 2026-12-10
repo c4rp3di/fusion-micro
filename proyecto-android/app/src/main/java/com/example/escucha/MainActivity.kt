@@ -53,7 +53,8 @@ fun App(vm: MainVM) {
     val acc = ACCENTS[s.accent.coerceIn(0, ACCENTS.lastIndex)]
     val scheme = if (dark) darkColorScheme(primary = acc) else lightColorScheme(primary = acc)
     val ctx = LocalContext.current
-    LaunchedEffect(vm.listening, s.keepScreenOn) { (ctx as? MainActivity)?.keepOn(vm.listening && s.keepScreenOn) }
+    val busy = vm.listening || vm.refining
+    LaunchedEffect(busy, s.keepScreenOn) { (ctx as? MainActivity)?.keepOn(busy && s.keepScreenOn) }
     val d = LocalDensity.current
     CompositionLocalProvider(LocalDensity provides Density(d.density, s.fontScale)) {
         MaterialTheme(colorScheme = scheme) {
@@ -69,7 +70,7 @@ fun Setup(vm: MainVM) {
         Spacer(Modifier.height(16.dp))
         Text("Escucha Inteligente", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(8.dp))
-        Text("Se descargan una vez el modelo en vivo (~150 MB) y la huella de voz. Despues todo es local.")
+        Text("Primera vez: modelo en vivo (~150 MB), huella de voz y separador de voces. Despues todo es local.")
         Spacer(Modifier.height(16.dp))
         if (vm.progress > 0f && vm.progress < 1f) LinearProgressIndicator(progress = { vm.progress }, modifier = Modifier.fillMaxWidth())
         Text(vm.status, Modifier.padding(8.dp))
@@ -111,6 +112,12 @@ fun Listen(vm: MainVM) {
                 Spacer(Modifier.width(6.dp)); Text("EN VIVO")
             }
         }
+        if (vm.refining) {
+            LinearProgressIndicator(progress = { vm.progress }, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
+            Text("Separando voces en segundo plano...", style = MaterialTheme.typography.labelMedium)
+        } else if (vm.status.isNotEmpty()) {
+            Text(vm.status, style = MaterialTheme.typography.labelMedium)
+        }
         LazyColumn(Modifier.weight(1f).padding(vertical = 8.dp), state = state, verticalArrangement = Arrangement.spacedBy(pad)) {
             items(vm.utterances) { u ->
                 val c = VOICE_COLORS[u.speaker % VOICE_COLORS.size]
@@ -127,12 +134,14 @@ fun Listen(vm: MainVM) {
         }
         if (vm.listening) LinearProgressIndicator(progress = { vm.level.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-            OutlinedButton(onClick = { vm.clear() }, enabled = !vm.listening) { Text("Limpiar") }
+            OutlinedButton(onClick = { vm.clear() }, enabled = !vm.listening && !vm.refining) { Text("Limpiar") }
             LargeFloatingActionButton(onClick = {
                 if (vm.listening) vm.stop()
                 else if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) == 0) vm.start()
                 else perm.launch(Manifest.permission.RECORD_AUDIO)
-            }) { Icon(if (vm.listening) Icons.Default.Stop else Icons.Default.Mic, null) }
+            }, containerColor = if (vm.listening) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary) {
+                Icon(if (vm.listening) Icons.Default.Stop else Icons.Default.Mic, null)
+            }
             OutlinedButton(onClick = {
                 val i = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, vm.transcript()) }
                 ctx.startActivity(Intent.createChooser(i, "Compartir"))
@@ -204,27 +213,23 @@ fun HistoryScreen(vm: MainVM) {
 fun SettingsScreen(vm: MainVM) {
     val s = vm.settings
     LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item { Text("Reconocimiento de voz", style = MaterialTheme.typography.titleLarge) }
-        item { Text("Modelo en vivo") }
+        item { Text("En vivo (texto al instante)", style = MaterialTheme.typography.titleLarge) }
         item { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Catalog.live.keys.forEach { k ->
                 FilterChip(selected = s.modelKey == k, onClick = {
                     s.modelKey = k; s.modelUrl = Catalog.live[k]!!; s.save(); vm.refreshReady()
                 }, label = { Text(k) }) } } }
         item { OutlinedTextField(value = s.modelUrl, onValueChange = { s.modelUrl = it; s.save(); vm.refreshReady() },
-            label = { Text("URL del modelo (.tar.bz2)") }, modifier = Modifier.fillMaxWidth()) }
+            label = { Text("URL del modelo en vivo (.tar.bz2)") }, modifier = Modifier.fillMaxWidth()) }
         item { Text("Hilos de CPU: ${s.threads}"); Slider(value = s.threads.toFloat(), onValueChange = { s.threads = it.toInt(); s.save() }, valueRange = 1f..6f, steps = 5) }
         item { Text("Pausa para cerrar frase: " + "%.1f".format(s.rule2) + " s")
             Slider(value = s.rule2, onValueChange = { s.rule2 = it; s.save() }, valueRange = 0.5f..2.5f) }
-        item { Text("Pausa para cerrar frase larga: " + "%.1f".format(s.rule1) + " s")
-            Slider(value = s.rule1, onValueChange = { s.rule1 = it; s.save() }, valueRange = 1.2f..4f) }
-        item { Text("Voces", style = MaterialTheme.typography.titleLarge) }
-        item { Text("Sensibilidad de voces: " + "%.2f".format(s.threshold) + " (mayor = distingue mas)")
+        item { Text("Segundo plano (voces)", style = MaterialTheme.typography.titleLarge) }
+        item { SwitchRow("Separar voces al parar la grabacion", s.backgroundDiarization) { s.backgroundDiarization = it; s.save(); vm.refreshReady() } }
+        item { Text(if (s.numSpeakers == 0) "Numero de voces: automatico" else "Numero de voces: ${s.numSpeakers}")
+            Slider(value = s.numSpeakers.toFloat(), onValueChange = { s.numSpeakers = it.toInt(); s.save() }, valueRange = 0f..8f, steps = 7) }
+        item { Text("Umbral de agrupacion: " + "%.2f".format(s.threshold) + " (mayor = menos voces)")
             Slider(value = s.threshold, onValueChange = { s.threshold = it; s.save() }, valueRange = 0.3f..0.9f) }
-        item { Text("Maximo de voces: ${s.maxSpeakers}")
-            Slider(value = s.maxSpeakers.toFloat(), onValueChange = { s.maxSpeakers = it.toInt(); s.save() }, valueRange = 1f..8f, steps = 7) }
-        item { Text("Palabras minimas para identificar una voz: ${s.minWords}")
-            Slider(value = s.minWords.toFloat(), onValueChange = { s.minWords = it.toInt(); s.save() }, valueRange = 1f..10f, steps = 9) }
         item { Text("Apariencia", style = MaterialTheme.typography.titleLarge) }
         item { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("system" to "Sistema", "light" to "Claro", "dark" to "Oscuro").forEach { p ->
