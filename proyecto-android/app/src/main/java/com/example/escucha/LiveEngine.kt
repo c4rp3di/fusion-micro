@@ -20,9 +20,9 @@ class LiveEngine(private val app: Application, private val s: Settings,
 
     fun loop(scope: CoroutineScope) = scope.launch(Dispatchers.Default) {
         val dir = ModelManager.pathFor(app, s.modelUrl)
-        val enc = find(dir, "encoder.int8.onnx", "encoder.onnx") ?: error("Falta encoder del modelo en vivo")
-        val dec = find(dir, "decoder.int8.onnx", "decoder.onnx") ?: error("Falta decoder del modelo en vivo")
-        val joi = find(dir, "joiner.int8.onnx", "joiner.onnx") ?: error("Falta joiner del modelo en vivo")
+        val enc = find(dir, "encoder.int8.onnx", "encoder.onnx") ?: error("Falta encoder")
+        val dec = find(dir, "decoder.int8.onnx", "decoder.onnx") ?: error("Falta decoder")
+        val joi = find(dir, "joiner.int8.onnx", "joiner.onnx") ?: error("Falta joiner")
         val tok = find(dir, "tokens.txt") ?: error("Falta tokens.txt")
         val cfg = OnlineRecognizerConfig(
             featConfig = FeatureConfig(sampleRate = 16000, featureDim = 80),
@@ -30,7 +30,11 @@ class LiveEngine(private val app: Application, private val s: Settings,
                 transducer = OnlineTransducerModelConfig(
                     encoder = enc.absolutePath, decoder = dec.absolutePath, joiner = joi.absolutePath),
                 tokens = tok.absolutePath, numThreads = s.threads, modelType = "zipformer"),
-            endpointConfig = EndpointConfig(rule1 = EndpointRule(false, s.rule1), rule2 = EndpointRule(false, s.rule2)),
+            endpointConfig = EndpointConfig(
+                rule1 = EndpointRule(false, s.rule1),
+                rule2 = EndpointRule(false, s.rule2),
+                rule3 = EndpointRule(false, 20f),
+                minUtteranceLength = 0.2f),
             enableEndpoint = true,
             decodingMethod = "greedy_search")
         val rec = OnlineRecognizer(config = cfg)
