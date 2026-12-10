@@ -1,7 +1,6 @@
 package com.example.escucha
 
 data class Utterance(var speaker: Int, val text: String, val start: Double, val end: Double)
-
 data class SpeakerStat(val id: Int, val name: String, val words: Int, val seconds: Double,
                        val turns: Int, val wpm: Double, val share: Double)
 
