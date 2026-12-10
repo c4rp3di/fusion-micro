@@ -1,2 +1,2 @@
 package com.example.escucha
-// Archivo vacio a proposito: sustituye al Live.kt viejo de la v3.
+// Vacio a proposito: evita la clase LiveEngine duplicada de versiones anteriores.
