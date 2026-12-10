@@ -33,7 +33,7 @@ class Settings(ctx: Context) {
     var maxSpeakers by mutableStateOf(sp.getInt("maxSpeakers", 6))
     var minWords by mutableStateOf(sp.getInt("minWords", 2))
     var numSpeakers by mutableStateOf(sp.getInt("numSpeakers", 0))
-    var modelUrl by mutableStateOf(sp.getString("modelUrl", live["es-kroko"]!!)!!)
+    var modelUrl by mutableStateOf(sp.getString("modelUrl", Catalog.live["es-kroko"]!!)!!)
     var segUrl by mutableStateOf(sp.getString("segUrl", Catalog.SEG)!!)
     var embUrl by mutableStateOf(sp.getString("embUrl", Catalog.EMB)!!)
 
