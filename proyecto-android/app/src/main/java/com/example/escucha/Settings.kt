@@ -31,7 +31,6 @@ class Settings(ctx: Context) {
     var rule2 by mutableStateOf(sp.getFloat("rule2", 1.2f))
     var threshold by mutableStateOf(sp.getFloat("threshold", 0.55f))
     var maxSpeakers by mutableStateOf(sp.getInt("maxSpeakers", 6))
-    var minWords by mutableStateOf(sp.getInt("minWords", 2))
     var numSpeakers by mutableStateOf(sp.getInt("numSpeakers", 0))
     var modelUrl by mutableStateOf(sp.getString("modelUrl", Catalog.live["es-kroko"]!!)!!)
     var segUrl by mutableStateOf(sp.getString("segUrl", Catalog.SEG)!!)
@@ -45,6 +44,6 @@ class Settings(ctx: Context) {
         .putString("modelKey", modelKey).putInt("threads", threads)
         .putFloat("rule1", rule1).putFloat("rule2", rule2)
         .putFloat("threshold", threshold).putInt("maxSpeakers", maxSpeakers)
-        .putInt("minWords", minWords).putInt("numSpeakers", numSpeakers)
+        .putInt("numSpeakers", numSpeakers)
         .putString("modelUrl", modelUrl).putString("segUrl", segUrl).putString("embUrl", embUrl).apply()
 }
