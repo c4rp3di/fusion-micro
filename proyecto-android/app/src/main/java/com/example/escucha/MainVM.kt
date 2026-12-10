@@ -17,51 +17,57 @@ class MainVM(app: Application) : AndroidViewModel(app) {
     var progress by mutableStateOf(0f)
     var status by mutableStateOf("")
     var listening by mutableStateOf(false)
+    var refining by mutableStateOf(false)
     var partial by mutableStateOf("")
     var level by mutableStateOf(0f)
     var elapsed by mutableStateOf(0.0)
     val utterances = mutableStateListOf<Utterance>()
     val names = mutableStateMapOf<Int, String>()
+    var speakersFound by mutableStateOf<Int?>(null)
     val history = mutableStateListOf<String>()
 
     private var job: Job? = null
     private var started = 0L
-    private val bank = SpeakerBank(settings.threshold, settings.maxSpeakers)
+    private var currentFile: File? = null
     private var lastSpeaker = 0
-    private var lastEnd = 0.0
 
     init { refreshHistory() }
 
     private fun checkReady(): Boolean {
         val c = getApplication<Application>()
-        return ModelManager.isReady(c, settings.modelUrl) && ModelManager.isReady(c, settings.embUrl)
+        val base = ModelManager.isReady(c, settings.modelUrl) && ModelManager.isReady(c, settings.embUrl)
+        val seg = !settings.backgroundDiarization || ModelManager.isReady(c, settings.segUrl)
+        return base && seg
     }
     fun refreshReady() { ready = checkReady() }
 
     fun download() = viewModelScope.launch(Dispatchers.IO) {
         try {
-            status = "Descargando modelo en vivo..."
-            ModelManager.ensure(getApplication(), settings.modelUrl) { progress = it * 0.75f }
-            status = "Descargando huella de voz..."
-            ModelManager.ensure(getApplication(), settings.embUrl) { progress = 0.75f + it * 0.25f }
+            val steps = ArrayList<Pair<String, String>>()
+            steps.add("modelo en vivo" to settings.modelUrl)
+            steps.add("huella de voz" to settings.embUrl)
+            if (settings.backgroundDiarization) steps.add("segmentacion de voces" to settings.segUrl)
+            for ((i, st) in steps.withIndex()) {
+                status = "Descargando ${st.first}..."
+                ModelManager.ensure(getApplication(), st.second) { progress = (i + it) / steps.size }
+            }
             ready = true; status = "Listo. Ya funciona sin internet."
         } catch (e: Throwable) { status = "Error: ${e.message}" }
     }
 
+    private fun dir() = File(getApplication<Application>().filesDir, "sessions").apply { mkdirs() }
+
     fun start() {
         if (listening || !ready) return
-        listening = true; partial = ""; status = ""
+        listening = true; partial = ""; status = ""; speakersFound = null
+        utterances.clear(); names.clear(); lastSpeaker = 0
         elapsed = 0.0; started = System.currentTimeMillis()
-        bank.threshold = settings.threshold; bank.max = settings.maxSpeakers
-        val engine = LiveEngine(getApplication(), settings,
+        val wav = File(dir(), "tmp_" + System.currentTimeMillis() + ".wav")
+        currentFile = wav
+        val engine = LiveEngine(getApplication(), settings, wav,
             onPartial = { partial = it },
-            onSentence = { text, emb ->
-                val n = text.split(" ").count { it.isNotBlank() }
-                val id = if (emb.isNotEmpty() && n >= settings.minWords) bank.assign(DoubleArray(emb.size) { emb[it].toDouble() }) else lastSpeaker
-                lastSpeaker = id
-                val sec = (System.currentTimeMillis() - started) / 1000.0
-                utterances.add(Utterance(id, text, lastEnd, sec))
-                lastEnd = sec
+            onSentence = { text, sec ->
+                utterances.add(Utterance(lastSpeaker, text, maxOf(0.0, sec - 4.0), sec))
                 partial = ""
             },
             onLevel = { level = it })
@@ -72,19 +78,34 @@ class MainVM(app: Application) : AndroidViewModel(app) {
     }
 
     fun stop() {
-        listening = false; job?.cancel(); partial = ""
-        if (settings.autoSave && utterances.isNotEmpty()) saveSession()
+        if (!listening) return
+        listening = false; partial = ""; job?.cancel()
+        val f = currentFile
+        if (settings.backgroundDiarization && f != null && f.exists() && utterances.isNotEmpty()) {
+            refining = true; progress = 0f; status = "Separando voces..."
+            viewModelScope.launch(Dispatchers.Default) {
+                try {
+                    val d = Diarizer(getApplication(), settings)
+                    val segs = d.segments(f) { p -> progress = p }
+                    val n = withContext(Dispatchers.Main) { d.apply(utterances, segs) }
+                    withContext(Dispatchers.Main) {
+                        speakersFound = n
+                        status = "Voces detectadas: $n"
+                        if (settings.autoSave) saveSession()
+                    }
+                } catch (e: Throwable) { status = "No se pudo separar voces: ${e.message}" }
+                finally { refining = false; progress = 0f; f.delete() }
+            }
+        } else if (settings.autoSave && utterances.isNotEmpty()) saveSession()
     }
 
-    fun clear() { utterances.clear(); names.clear(); bank.reset(); lastSpeaker = 0; lastEnd = 0.0; elapsed = 0.0 }
+    fun clear() { utterances.clear(); names.clear(); speakersFound = null; elapsed = 0.0 }
 
     fun stats() = computeStats(utterances, names)
 
     fun transcript(): String = utterances.joinToString("\n") {
         "[" + mmss(it.start) + "] " + (names[it.speaker] ?: "Voz ${it.speaker + 1}") + ": " + it.text
     }
-
-    private fun dir() = File(getApplication<Application>().filesDir, "sessions").apply { mkdirs() }
 
     fun saveSession() {
         val name = SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.getDefault()).format(Date())
