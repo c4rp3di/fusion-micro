@@ -49,7 +49,7 @@ class MainVM(app: Application) : AndroidViewModel(app) {
             if (settings.backgroundDiarization) steps.add("segmentacion de voces" to settings.segUrl)
             for ((i, st) in steps.withIndex()) {
                 status = "Descargando ${st.first}..."
-                ModelManager.ensure(getApplication(), st.second) { progress = (i + it) / steps.size }
+                ModelManager.ensure(getApplication(), st.second) { p -> progress = (i + p) / steps.size }
             }
             ready = true; status = "Listo. Ya funciona sin internet."
         } catch (e: Throwable) { status = "Error: ${e.message}" }
@@ -65,12 +65,13 @@ class MainVM(app: Application) : AndroidViewModel(app) {
         val wav = File(dir(), "tmp_" + System.currentTimeMillis() + ".wav")
         currentFile = wav
         val engine = LiveEngine(getApplication(), settings, wav,
-            onPartial = { partial = it },
+            onPartial = { t -> partial = t },
             onSentence = { text, sec ->
-                utterances.add(Utterance(lastSpeaker, text, maxOf(0.0, sec - 4.0), sec))
+                val start = maxOf(0.0, sec - 3.0)
+                utterances.add(Utterance(lastSpeaker, text, start, sec))
                 partial = ""
             },
-            onLevel = { level = it })
+            onLevel = { lv -> level = lv })
         job = engine.loop(viewModelScope)
         viewModelScope.launch {
             while (listening) { elapsed = (System.currentTimeMillis() - started) / 1000.0; delay(500) }
@@ -86,14 +87,14 @@ class MainVM(app: Application) : AndroidViewModel(app) {
             viewModelScope.launch(Dispatchers.Default) {
                 try {
                     val d = Diarizer(getApplication(), settings)
-                    val segs = d.segments(f) { p -> progress = p }
-                    val n = withContext(Dispatchers.Main) { d.apply(utterances, segs) }
+                    val segs = d.segments(f, { p -> progress = p })
+                    val n = d.apply(utterances, segs)
                     withContext(Dispatchers.Main) {
                         speakersFound = n
                         status = "Voces detectadas: $n"
                         if (settings.autoSave) saveSession()
                     }
-                } catch (e: Throwable) { status = "No se pudo separar voces: ${e.message}" }
+                } catch (e: Throwable) { withContext(Dispatchers.Main) { status = "No se pudo separar voces: ${e.message}" } }
                 finally { refining = false; progress = 0f; f.delete() }
             }
         } else if (settings.autoSave && utterances.isNotEmpty()) saveSession()
