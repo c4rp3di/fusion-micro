@@ -1,7 +1,3 @@
-VERSION 6
-
-OBLIGATORIO: borra app/src/main/java/com/example/escucha/Live.kt
-(es de la version 3, declara otra clase LiveEngine y rompe toda la compilacion).
-Debe quedar solo LiveEngine.kt.
-
-Despues descomprime este zip encima de proyecto-android/ y compila.
+VERSION 7 (completa)
+Este zip SUSTITUYE los archivos viejos. Incluye un Live.kt vacio que reemplaza el de la v3,
+asi que ya no hay clase duplicada. Descomprime encima de proyecto-android/ y compila.
