@@ -38,7 +38,6 @@ class LiveEngine(private val app: Application, private val s: Settings,
             decodingMethod = "greedy_search")
         val rec = OnlineRecognizer(config = cfg)
         val stream = rec.createStream()
-
         val min = AudioRecord.getMinBufferSize(16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
         val ar = AudioRecord(MediaRecorder.AudioSource.MIC, 16000, AudioFormat.CHANNEL_IN_MONO,
             AudioFormat.ENCODING_PCM_16BIT, maxOf(min, 16384))
