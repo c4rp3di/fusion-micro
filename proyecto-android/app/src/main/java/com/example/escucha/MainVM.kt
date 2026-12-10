@@ -23,16 +23,13 @@ class MainVM(app: Application) : AndroidViewModel(app) {
     var elapsed by mutableStateOf(0.0)
     val utterances = mutableStateListOf<Utterance>()
     val names = mutableStateMapOf<Int, String>()
-    var speakersFound by mutableStateOf<Int?>(null)
     val history = mutableStateListOf<String>()
-
     private var job: Job? = null
     private var started = 0L
     private var currentFile: File? = null
     private var lastSpeaker = 0
 
     init { refreshHistory() }
-
     private fun checkReady(): Boolean {
         val c = getApplication<Application>()
         val base = ModelManager.isReady(c, settings.modelUrl) && ModelManager.isReady(c, settings.embUrl)
@@ -59,7 +56,7 @@ class MainVM(app: Application) : AndroidViewModel(app) {
 
     fun start() {
         if (listening || !ready) return
-        listening = true; partial = ""; status = ""; speakersFound = null
+        listening = true; partial = ""; status = ""
         utterances.clear(); names.clear(); lastSpeaker = 0
         elapsed = 0.0; started = System.currentTimeMillis()
         val wav = File(dir(), "tmp_" + System.currentTimeMillis() + ".wav")
@@ -86,7 +83,6 @@ class MainVM(app: Application) : AndroidViewModel(app) {
                     val segs = d.segments(f) { p -> progress = p }
                     val n = d.apply(utterances, segs)
                     withContext(Dispatchers.Main) {
-                        speakersFound = n
                         status = "Voces detectadas: $n"
                         if (settings.autoSave) saveSession()
                     }
@@ -96,13 +92,11 @@ class MainVM(app: Application) : AndroidViewModel(app) {
         } else if (settings.autoSave && utterances.isNotEmpty()) saveSession()
     }
 
-    fun clear() { utterances.clear(); names.clear(); speakersFound = null; elapsed = 0.0 }
+    fun clear() { utterances.clear(); names.clear(); elapsed = 0.0 }
     fun stats() = computeStats(utterances, names)
-
     fun transcript(): String = utterances.joinToString("\n") {
         "[" + mmss(it.start) + "] " + (names[it.speaker] ?: "Voz ${it.speaker + 1}") + ": " + it.text
     }
-
     fun saveSession() {
         val name = SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.getDefault()).format(Date())
         val arr = JSONArray()
@@ -111,9 +105,7 @@ class MainVM(app: Application) : AndroidViewModel(app) {
         File(dir(), "$name.json").writeText(JSONObject().put("u", arr).put("n", nm).toString())
         refreshHistory()
     }
-
     fun refreshHistory() { history.clear(); history.addAll(dir().listFiles { f -> f.name.endsWith(".json") }?.map { it.name }?.sortedDescending() ?: emptyList()) }
-
     fun open(name: String) {
         val o = JSONObject(File(dir(), name).readText())
         utterances.clear(); names.clear()
@@ -125,7 +117,6 @@ class MainVM(app: Application) : AndroidViewModel(app) {
         val nm = o.getJSONObject("n")
         nm.keys().forEach { names[it.toInt()] = nm.getString(it) }
     }
-
     fun deleteSession(n: String) { File(dir(), n).delete(); refreshHistory() }
     fun rename(id: Int, n: String) { names[id] = n }
     fun resetModels() { File(getApplication<Application>().filesDir, "models").deleteRecursively(); ready = false }
