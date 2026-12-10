@@ -1,3 +1,7 @@
-VERSION 5 - corrige errores de compilacion de la v4.
-IMPORTANTE: borra app/src/main/java/com/example/escucha/Live.kt (archivo viejo de la v3).
-Debe quedar solo LiveEngine.kt. Luego descomprime este zip encima.
+VERSION 6
+
+OBLIGATORIO: borra app/src/main/java/com/example/escucha/Live.kt
+(es de la version 3, declara otra clase LiveEngine y rompe toda la compilacion).
+Debe quedar solo LiveEngine.kt.
+
+Despues descomprime este zip encima de proyecto-android/ y compila.
